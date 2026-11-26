@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ecosystem Dominoes: Food Chain Simulator</title>
+    <style>
+        :root {
+            --plant-color: #2e8b57;
+            --rabbit-color: #d97706;
+            --wolf-color: #4f46e5;
+            --bg-color: #f4f7f6;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: #1f2937;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            max-width: 1000px;
+            width: 100%;
+            background: var(--card-bg);
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            padding: 24px;
+            box-sizing: border-box;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            margin: 0 0 6px 0;
+            font-size: 1.8rem;
+            color: #111827;
+        }
+
+        .subtitle {
+            color: #6b7280;
+            font-size: 1rem;
+            margin: 0;
+        }
+
+        /* Live Narration Banner */
+        .status-banner {
+            background: #eef2ff;
+            border-left: 6px solid #4f46e5;
+            padding: 14px 18px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: #1e1b4b;
+            transition: all 0.3s ease;
+        }
+
+        /* Visual Ecosystem Cards */
+        .chain-display {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .organism-card {
+            flex: 1;
+            background: #f9fafb;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 14px;
+            text-align: center;
+        }
+
+        .organism-card.plants { border-top: 6px solid var(--plant-color); }
+        .organism-card.rabbits { border-top: 6px solid var(--rabbit-color); }
+        .organism-card.wolves { border-top: 6px solid var(--wolf-color); }
+
+        .emoji-box {
+            font-size: 1.6rem;
+            min-height: 44px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 2px;
+            margin: 8px 0;
+        }
+
+        .count-badge {
+            font-size: 1.5rem;
+            font-weight: 800;
+        }
+
+        .arrow {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: #9ca3af;
+            text-align: center;
+        }
+
+        .arrow span {
+            display: block;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+        }
+
+        /* Graph Canvas */
+        .canvas-wrapper {
+            position: relative;
+            width: 100%;
+            height: 280px;
+            background: #ffffff;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .legend {
+            position: absolute;
+            top: 10px;
+            right: 14px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 6px 12px;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            display: flex;
+            gap: 14px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .legend-item { display: flex; align-items: center; gap: 6px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        button {
+            padding: 12px 20px;
+            font-size: 1rem;
+            font-weight: 700;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        button:active { transform: scale(0.97); }
+        button:hover { opacity: 0.92; }
+
+        .btn-hunt { background: #dc2626; color: white; }
+        .btn-add-rabbit { background: #d97706; color: white; }
+        .btn-drought { background: #059669; color: white; }
+        .btn-pause { background: #4b5563; color: white; }
+        .btn-reset { background: #e5e7eb; color: #1f2937; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🌿 Ecosystem Dominoes: Food Chain Simulator 🐺</h1>
+        <p class="subtitle">Observe how a small change triggers a chain reaction and eventually reaches a dynamic balance.</p>
+    </header>
+
+    <div class="status-banner" id="statusBanner">
+        ⚖️ Dynamic Balance: Plants, rabbits, and wolves are keeping each other in check.
+    </div>
+
+    <!-- Visual Organism Display -->
+    <div class="chain-display">
+        <div class="organism-card plants">
+            <div><strong>Plants</strong> (Producer)</div>
+            <div class="emoji-box" id="plantEmojis"></div>
+            <div class="count-badge" style="color: var(--plant-color);" id="plantCount">120</div>
+        </div>
+
+        <div class="arrow">➡️<span>eaten by</span></div>
+
+        <div class="organism-card rabbits">
+            <div><strong>Rabbits</strong> (Plant-eater)</div>
+            <div class="emoji-box" id="rabbitEmojis"></div>
+            <div class="count-badge" style="color: var(--rabbit-color);" id="rabbitCount">40</div>
+        </div>
+
+        <div class="arrow">➡️<span>eaten by</span></div>
+
+        <div class="organism-card wolves">
+            <div><strong>Wolves</strong> (Meat-eater)</div>
+            <div class="emoji-box" id="wolfEmojis"></div>
+            <div class="count-badge" style="color: var(--wolf-color);" id="wolfCount">12</div>
+        </div>
+    </div>
+
+    <!-- Live Population Graph -->
+    <div class="canvas-wrapper">
+        <div class="legend">
+            <div class="legend-item"><span class="dot" style="background: var(--plant-color);"></span>Plants</div>
+            <div class="legend-item"><span class="dot" style="background: var(--rabbit-color);"></span>Rabbits</div>
+            <div class="legend-item"><span class="dot" style="background: var(--wolf-color);"></span>Wolves</div>
+        </div>
+        <canvas id="popChart"></canvas>
+    </div>
+
+    <!-- Interactive Scenario Buttons -->
+    <div class="controls">
+        <button class="btn-hunt" onclick="triggerHunt()">🔫 Hunter Removes Wolves (-75%)</button>
+        <button class="btn-add-rabbit" onclick="triggerAddRabbits()">🐇 Add Extra Rabbits (+25)</button>
+        <button class="btn-drought" onclick="triggerDrought()">☀️ Dry Weather (Plants -50%)</button>
+        <button class="btn-pause" id="pauseBtn" onclick="togglePause()">⏸️ Pause</button>
+        <button class="btn-reset" onclick="resetSim()">🔄 Reset Balance</button>
+    </div>
+</div>
+
+<script>
+    // Ecosystem State (Tuned for smooth, reliable dynamic equilibrium)
+    let plants = 120;
+    let rabbits = 40;
+    let wolves = 12;
+
+    const MAX_PLANTS = 200;
+    let history = [];
+    const MAX_HISTORY = 220;
+    let isPaused = false;
+    let frameCount = 0;
+
+    const canvas = document.getElementById('popChart');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function resetSim() {
+        plants = 120;
+        rabbits = 40;
+        wolves = 12;
+        history = [];
+        for (let i = 0; i < 60; i++) {
+            history.push({ plants, rabbits, wolves });
+        }
+        updateStatus("⚖️ Dynamic Balance: Plants, rabbits, and wolves are keeping each other in check.", "#eef2ff", "#4f46e5");
+        updateUI();
+        drawGraph();
+    }
+
+    function updateStatus(text, bgColor, borderColor) {
+        const banner = document.getElementById('statusBanner');
+        banner.textContent = text;
+        banner.style.background = bgColor;
+        banner.style.borderLeftColor = borderColor;
+    }
+
+    // Scenario Triggers
+    function triggerHunt() {
+        wolves = Math.max(2, Math.round(wolves * 0.25)); // Keep at least 2 so recovery/equilibrium can happen!
+        updateStatus("🔫 DOMINO 1: Hunters removed most wolves! Watch what happens to the rabbits next...", "#fef2f2", "#dc2626");
+    }
+
+    function triggerAddRabbits() {
+        rabbits += 25;
+        updateStatus("🐇 DOMINO 1: Many new rabbits arrived! Watch what happens to the plants...", "#fffbeb", "#d97706");
+    }
+
+    function triggerDrought() {
+        plants = Math.max(20, Math.round(plants * 0.5));
+        updateStatus("☀️ DOMINO 1: Dry weather reduced plants! Watch how rabbits and wolves react...", "#ecfdf5", "#059669");
+    }
+
+    function togglePause() {
+        isPaused = !isPaused;
+        document.getElementById('pauseBtn').textContent = isPaused ? "▶️ Resume" : "⏸️ Pause";
+    }
+
+    // Ecological Math Step (Damped Lotka-Volterra for clear classroom equilibrium)
+    function stepEcosystem() {
+        const dt = 0.08;
+
+        // Logistic plant growth minus rabbit grazing
+        const plantGrowth = 0.55 * plants * (1 - plants / MAX_PLANTS);
+        const eatenPlants = 0.013 * plants * rabbits;
+
+        // Rabbit reproduction from eating plants minus wolf predation & natural death
+        const rabbitBirth = 0.0042 * plants * rabbits;
+        const eatenRabbits = 0.025 * rabbits * wolves;
+        const rabbitDeath = 0.18 * rabbits;
+
+        // Wolf reproduction from eating rabbits minus natural death
+        const wolfBirth = 0.0075 * rabbits * wolves;
+        const wolfDeath = 0.28 * wolves;
+
+        plants = Math.max(10, Math.min(MAX_PLANTS, plants + (plantGrowth - eatenPlants) * dt));
+        rabbits = Math.max(4, Math.min(160, rabbits + (rabbitBirth - eatenRabbits - rabbitDeath) * dt));
+        wolves = Math.max(2, Math.min(80, wolves + (wolfBirth - wolfDeath) * dt));
+
+        history.push({ plants, rabbits, wolves });
+        if (history.length > MAX_HISTORY) {
+            history.shift();
+        }
+
+        // Auto-narrate the phases for students
+        if (frameCount % 25 === 0) {
+            if (rabbits > 65 && plants < 85) {
+                updateStatus("📈 DOMINO 2: Fewer wolves → Rabbits INCREASED → Plants are DECREASING!", "#fffbeb", "#d97706");
+            } else if (plants < 55 && rabbits > 45) {
+                updateStatus("📉 DOMINO 3: Not enough plants left! Rabbits are running out of food and will DECREASE...", "#fef2f2", "#dc2626");
+            } else if (rabbits < 28 && plants > 110) {
+                updateStatus("🌱 RECOVERY: Fewer rabbits eating grass → Plants INCREASE again → Ecosystem recovering!", "#ecfdf5", "#059669");
+            } else if (Math.abs(rabbits - 40) < 8 && Math.abs(plants - 120) < 18 && Math.abs(wolves - 12) < 4) {
+                updateStatus("⚖️ DYNAMIC EQUILIBRIUM: Numbers still wave gently, achieving a natural balance over time!", "#eef2ff", "#4f46e5");
+            }
+        }
+    }
+
+    function updateUI() {
+        const pVal = Math.round(plants);
+        const rVal = Math.round(rabbits);
+        const wVal = Math.round(wolves);
+
+        document.getElementById('plantCount').textContent = pVal;
+        document.getElementById('rabbitCount').textContent = rVal;
+        document.getElementById('wolfCount').textContent = wVal;
+
+        // Render proportional emojis (capped so layout stays clean)
+        document.getElementById('plantEmojis').textContent = "🌿".repeat(Math.min(18, Math.max(1, Math.round(pVal / 10))));
+        document.getElementById('rabbitEmojis').textContent = "🐇".repeat(Math.min(16, Math.max(1, Math.round(rVal / 4))));
+        document.getElementById('wolfEmojis').textContent = "🐺".repeat(Math.min(12, Math.max(1, Math.round(wVal / 2))));
+    }
+
+    function drawGraph() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Subtle horizontal grid lines
+        ctx.strokeStyle = "#f3f4f6";
+        ctx.lineWidth = 1;
+        for (let y = 40; y < canvas.height; y += 45) {
+            ctx.beginPath();
+            ctx.moveTo(0, y);
+            ctx.lineTo(canvas.width, y);
+            ctx.stroke();
+        }
+
+        if (history.length < 2) return;
+
+        const stepX = canvas.width / (MAX_HISTORY - 1);
+        const maxY = 210;
+
+        function drawLine(key, color) {
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3.5;
+            ctx.lineJoin = "round";
+
+            history.forEach((point, i) => {
+                const x = i * stepX;
+                const y = canvas.height - (point[key] / maxY) * (canvas.height - 25) - 10;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+        }
+
+        drawLine('plants', '#2e8b57');
+        drawLine('rabbits', '#d97706');
+        drawLine('wolves', '#4f46e5');
+    }
+
+    // Main Animation Loop
+    resetSim();
+    setInterval(() => {
+        if (!isPaused) {
+            frameCount++;
+            stepEcosystem();
+            updateUI();
+            drawGraph();
+        }
+    }, 80);
+</script>
+
+</body>
+</html>
